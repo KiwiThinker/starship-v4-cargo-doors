@@ -329,15 +329,15 @@ def add_float_prop(ob, key, val, lo, hi, desc, soft=None):
     except Exception:
         pass
 
-def build_rig_and_doors(pre, coll, root, m):
-    rig = bpy.data.objects.new("SS_V4_Rig", None); coll.objects.link(rig)
+def build_rig_and_doors(pre, coll, root, m, rig_name="SS_V4_Rig"):
+    rig = bpy.data.objects.new(rig_name, None); coll.objects.link(rig)
     rig.empty_display_type = 'CIRCLE'; rig.empty_display_size = 7.0
     root.parent = rig
     add_float_prop(rig, "doors_open", 0.0, 0.0, 1.0,
                    "Cargo bay doors: 0 = sealed flush, 1 = fully open (open_angle_deg). Eased in and out by the driver")
     add_float_prop(rig, "open_angle_deg", OPEN_DEG, 0.0, 115.0,
                    "Door angle in degrees when doors_open = 1 (clearance-checked up to 110)", soft=(90.0, 110.0))
-    doors, hinges = {}, {}
+    doors, hinges, rest = {}, {}, {}
     for side in ("L", "R"):
         ph_h, hinge, centre, sgn = door_phis(side)
         A, u, zt, gmax = hinge_axis(ph_h)
@@ -352,6 +352,7 @@ def build_rig_and_doors(pre, coll, root, m):
         mount = bpy.data.objects.new(f"{pre}_Hinge_{side}_Mount", None); coll.objects.link(mount)
         mount.empty_display_type = 'PLAIN_AXES'; mount.empty_display_size = 0.6
         mount.parent = root; mount.matrix_basis = Matrix.Translation(A) @ M
+        rest[side] = Matrix.Translation(A) @ M          # world matrix of the hinge at rest (root and rig sit at the origin)
         hg = bpy.data.objects.new(f"{pre}_Hinge_{side}", None); coll.objects.link(hg)
         hg.empty_display_type = 'SINGLE_ARROW'; hg.empty_display_size = 3.0
         hg.parent = mount
@@ -364,15 +365,47 @@ def build_rig_and_doors(pre, coll, root, m):
         dr.expression = f"{sign:+.0f}*radians(a)*smoothstep(0.0, 1.0, o)"
         hinges[side] = (hg, A, u, sign)
         doors[side] = door
-    bpy.context.view_layer.update()
     for side in ("L", "R"):
         hg = hinges[side][0]; door = doors[side]
         door.parent = hg
-        door.matrix_parent_inverse = hg.matrix_world.inverted()
+        door.matrix_parent_inverse = rest[side].inverted()      # no view-layer update needed (collection may be unlinked)
     return rig, doors, hinges
 
+# ------------------------------------------------------------------ hollow payload bay (no decks, racks, cargo or bar)
+def build_bay_hollow(pre, coll, root, m, strips=True):
+    """Clean empty bay: liner (the back wall), floor and ceiling bulkheads, hinge-edge jambs, flush seam strips."""
+    obs = []
+    prof = profile()
+    rows = [z for z, _ in prof if Z0 < z < Z1]
+    obs.append(revolve_obj(pre + "_Bay_Liner", [(Z0 - 0.02, bay_r(Z0))] + [(z, bay_r(z)) for z in rows] +
+                           [(Z1, bay_r(Z1))], m["liner"], coll, root, sa.N_SEG - 40, phi_range=BODY_ARC))
+    obs.append(revolve_obj(pre + "_Bay_Floor", [(Z0 - 0.14, R - 0.061), (Z0 - 0.002, R - 0.061), (Z0 - 0.002, 0.0)],
+                           m["floor"], coll, root, 128, smooth=False))
+    zc = Z1 + 0.005
+    obs.append(revolve_obj(pre + "_Bay_Ceiling", [(zc, r_of(zc) - 0.09), (zc, 0.0)], m["liner"], coll, root, 96, False))
+    bm = bmesh.new()
+    zs = [Z0] + rows + [Z1]
+    for sgn in (1, -1):
+        ph = PHI_C + sgn * HALF
+        a = lambda z, ph=ph, sgn=sgn: ph + sgn * 0.002 / r_of(z)
+        b = lambda z, ph=ph, sgn=sgn: ph + sgn * 0.04 / r_of(z)
+        add_shell(bm, arc_grid(zs, a, b, lambda z: r_of(z) - 0.005, 2),
+                  arc_grid(zs, a, b, lambda z: bay_r(z) - 0.01, 2), 0, 0, 0, False)
+    obs.append(bm_to_obj(pre + "_Bay_Jambs", bm, [m["jamb"]], coll, root))
+    if strips:   # thin vertical seam strips on the back wall, 1.2 cm proud (the satellite keeps 15 cm clear of the liner)
+        bm = bmesh.new()
+        sz = [Z0 + 0.15] + [z for z in rows if Z0 + 0.15 < z < Z1 - 0.15] + [Z1 - 0.15]
+        for deg in range(-90, 91, 30):          # about the windward back wall (phi = 0)
+            c = math.radians(deg)
+            a = lambda z, c=c: c - 0.035 / bay_r(z)
+            b = lambda z, c=c: c + 0.035 / bay_r(z)
+            add_shell(bm, arc_grid(sz, a, b, lambda z: bay_r(z) - 0.002, 2),
+                      arc_grid(sz, a, b, lambda z: bay_r(z) - 0.012, 2), 0, 0, 0, False)
+        obs.append(bm_to_obj(pre + "_Bay_LinerSeams", bm, [m["liner_rib"]], coll, root))
+    return obs
+
 # ------------------------------------------------------------------ the whole asset
-def build_ship_with_doors(coll):
+def build_ship_with_doors(coll, hollow=False, prefix="SSV4", rig_name="SS_V4_Rig"):
     m = mats()
     P = dict(V4)
     root = sa.build_ship("V4", P, coll, "tanker")          # tanker variant = no PEZ door
@@ -380,10 +413,25 @@ def build_ship_with_doors(coll):
     bpy.data.objects.remove(old, do_unlink=True)
     for ob in list(coll.objects):
         if ob.name.startswith("V4_Ship_tanker"):
-            ob.name = ob.name.replace("V4_Ship_tanker", "SSV4")
-    pre = "SSV4"
+            ob.name = ob.name.replace("V4_Ship_tanker", prefix)
+    pre = prefix
     build_hull(pre, coll, root, m)
-    build_bay(pre, coll, root, m)
+    if hollow:
+        build_bay_hollow(pre, coll, root, m)
+    else:
+        build_bay(pre, coll, root, m)
     build_crew_details(pre, coll, root, m)
-    rig, doors, hinges = build_rig_and_doors(pre, coll, root, m)
+    rig, doors, hinges = build_rig_and_doors(pre, coll, root, m, rig_name)
     return rig, root, doors, hinges
+
+# ------------------------------------------------------------------ satellite envelope (what can ride in the bay and still slide out)
+SAT_Z0 = Z0 + 0.12               # satellite base plane (ship Z)
+SAT_Z1 = Z1 - 0.15               # satellite top
+SAT_GAP = 0.15                   # clearance to the bay liner and to the jamb walls while sliding out along +Y
+
+def rho_use(z_ship):
+    """Radius of the largest coaxial round cross-section that fits the bay at height z AND can slide out along +Y.
+    The hinge-edge jambs are radial walls at +-HALF from the opening axis; their inner ends sit at distance
+    bay_r(z) from the axis, so a circle clears them only if rho <= bay_r(z) * sin(HALF) (minus the clearance).
+    That is always tighter than the liner (bay_r - 15 cm)."""
+    return min(bay_r(z_ship) - SAT_GAP, bay_r(z_ship) * math.sin(HALF) - SAT_GAP)

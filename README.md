@@ -12,8 +12,11 @@ Output file: `/workspace/blender-files/starship-v4-cargo-doors.blend` (packed, c
 ```bash
 B=/home/box/apps/blender-4.2.3-linux-x64/blender
 F=/workspace/blender-files/starship-v4-cargo-doors.blend
-$B -b --factory-startup -P src/build_ssv4_doors.py -- $F      # build + save (~3 s)
-$B -b $F -P src/check_clearance.py -- 60 110                  # door collision sweep, 61 steps at 110 deg
+$B -b --factory-startup -P src/build_ssv4_doors.py -- /tmp/stage1.blend   # stage 1: ship, doors, two space scenes (~3 s)
+$B -b /tmp/stage1.blend -P src/add_hollow_sat.py -- $F                    # stage 2: hollow variant, Large_Satellite, SatDeploy scenes (~2 s)
+$B -b $F -P src/check_clearance.py -- 60 110                  # full-variant door sweep, 61 steps at 110 deg
+$B -b $F -P src/check_sat_clearance.py -- 3                   # hollow door sweep + satellite/doors/ship checks over the deploy animation
+$B -b $F -P src/preview_satdeploy.py -- previews 32 cpu       # 6 low-sample stills of the satellite scenes
 $B -b $F -P src/preview_stills.py -- previews 32 cpu          # 4 low-sample preview stills
 $B -b $F -P src/debug_views.py -- debug 1 0,35 58 26          # Workbench close-ups of the nose
 ```
@@ -26,6 +29,11 @@ $B -b $F -P src/debug_views.py -- debug 1 0,35 58 26          # Workbench close-
 | `src/check_clearance.py` | Sweeps `doors_open` 0 to 1 and tests every door triangle against every other mesh (BVH overlap) |
 | `src/preview_stills.py` | Low-sample Cycles stills from the test cameras |
 | `src/debug_views.py` | Workbench close-ups for checking geometry |
+| `src/ssv4_space.py` | Shared star-field world, Earth limb, orbit camera and house render settings (used by both stages) |
+| `src/large_satellite.py` | The `Large_Satellite` builder, its materials, the usable-envelope check and the fill solver |
+| `src/add_hollow_sat.py` | Stage 2: hollow-bay variant, satellite, SatDeploy scenes, asset marks and thumbnails |
+| `src/check_sat_clearance.py` | Hollow door sweep plus satellite-vs-ship and satellite-vs-doors tests over every few frames |
+| `src/preview_satdeploy.py` | Low-sample stills for the SatDeploy scenes |
 
 ## Animating the doors
 
@@ -68,6 +76,51 @@ Hierarchy: `SS_V4_Rig` > `SSV4_Root` > `SSV4_Hinge_{L,R}_Mount` (fixed, on the h
   - Render settings: Cycles on the GPU, 160 adaptive samples, OpenImageDenoise, AgX Medium High Contrast. Output is H.264 MP4 to `//renders/`.
 - Note: the test keys live on `SS_V4_Rig`. After appending the asset into a new scene, clear them if you don't want them: select the rig, then Object > Animation > Clear Keyframes, or unlink the action.
 
+## Hollow-bay variant, `Large_Satellite` and the deploy scenes (stage 2)
+
+### `Starship_V4_Doors_Hollow` (asset collection, 55 objects)
+The same ship and doors with a clean empty bay: liner (the back wall), floor and ceiling bulkheads, the hinge-edge jambs and a few
+flush seam strips on the back wall. No decks, racks, cargo, cargo bar or bay lights. Its rig is **`SS_V4_Rig_Hollow`** with the same
+`doors_open` and `open_angle_deg` properties and the same drivers.
+
+Why a second collection and not a toggle on the first one: it appends in one step, with no drivers or custom properties
+to hunt for, and each variant keeps its own rig and animation. A property toggle would have meant hiding about 30
+interior objects through drivers, and hidden objects still show up in the outliner and in clearance tests. The cost is small:
+48 of the 55 meshes (hull, flaps, engines, doors, liner, floor, ceiling, jambs) are **the same mesh datablocks** as in `Starship_V4_Doors`, so the file only
+stores the geometry once.
+
+### `Large_Satellite` (asset collection, 21 objects, root empty `Large_Satellite_Root`)
+A foil-wrapped comsat built to ride in the hollow bay: payload adapter with separation ring and clamp-band lugs, a 16-sided bus in three modules
+(gold foil, silver foil with radiators, amber Kapton), four folded solar-array stacks (5 panels each, hold-down straps and hinge brackets), four radiator panels,
+six stowed dishes, thruster pods and star trackers. Everything is procedural; the foil is a shader (crumpled facets), not geometry.
+Base plane at the root, +Z along the axis, 16.3 m tall, 6.3 m across at its widest.
+
+**"Usable volume".** The bay is a cone-like cavity (liner radius 4.05 m at the bottom, 1.10 m at the top, 16.6 m tall; 548 m³).
+The hinge-edge jambs are radial walls on each side of the opening, so the widest round section that can still slide out along +Y has radius
+`bay_r(z) * sin(56.25 deg) - 0.15 m` (3.22 m at the bottom, 2.69 m at mid height, 0.81 m at the top). The volume inside that envelope, with 15 cm
+clear all round, is the **usable volume: 335.3 m³**. The satellite was solved (`solve_kc`) to fill **90.0%** of it: 301.7 m³, which is 55% of the full liner cavity.
+Every vertex is checked to stay inside the envelope (smallest margin 7 mm). Volumes are summed from the closed solids; array panel gaps count as empty.
+
+### Scenes `SSV4_SatDeploy_16x9` (1920x1080) and `SSV4_SatDeploy_9x16_Portrait` (1080x1920)
+Hollow ship plus satellite, same stars, Sun, earthshine and Earth limb as before, 570 frames at 30 fps (19 s), same render settings.
+Only `SS_V4_Rig_Hollow['doors_open']` and `Large_Satellite_Root` (location and rotation) are keyframed.
+
+| Frames | Time | What happens |
+|---|---|---|
+| 1-45 | 0-1.5 s | doors shut, satellite sealed inside |
+| 45-150 | 1.5-5 s | doors open |
+| 150-195 | 5-6.5 s | hold open, satellite sits in the bay |
+| 195-570 | 6.5-19 s | satellite floats out along +Y: eases up to 1.5 m/s, spins gently about its own axis (0.07 deg per frame, from frame 195), then drifts 0.8 m sideways and tilts 4 deg once it is clear (from frame 400-430) |
+| 450-540 | 15-18 s | doors close (the satellite is about 10 m out) |
+| 540-570 | 18-19 s | hold shut, satellite keeps drifting away |
+
+The satellite root sits at `(0, 0, 50.92)` (ship Z), not parented to the ship, so it doesn't follow the rig. After appending `Large_Satellite` into a new scene, clear its keyframes if you don't want the test motion.
+
+### Clearance results (`check_sat_clearance.py`, frames every 2)
+- Hollow doors vs everything else, 61 steps at 105, 110 and 115 deg: **0 intersections**.
+- Satellite vs ship (hull, flaps, liner, floor, ceiling, jambs, engines): **0 overlaps** on all sampled frames. Smallest gap **0.12 m** (frame 271, at the jamb).
+- Satellite vs doors: **0 overlaps**. Smallest gap **0.57 m** (frame 277).
+
 ## Clearance
 
 The doors swing on **straight** hinge axes. The nose is curved, so each axis is set tangent to the hull profile at
@@ -102,12 +155,14 @@ in `ssv4_doors_lib.V4` and rebuild.
 B="C:\Program Files\Blender Foundation\Blender 4.2\blender.exe"     # or the Linux binary
 $B -b starship-v4-cargo-doors.blend -S SSV4_Doors_Space_16x9 -a
 $B -b starship-v4-cargo-doors.blend -S SSV4_Doors_Space_9x16_Portrait -a
+$B -b starship-v4-cargo-doors.blend -S SSV4_SatDeploy_16x9 -a
+$B -b starship-v4-cargo-doors.blend -S SSV4_SatDeploy_9x16_Portrait -a
 ```
 
 Turn on OptiX first (Preferences > System > Cycles Render Devices), or Blender quietly falls back to the CPU.
-Time estimates for 360 frames per scene:
-- RTX 5080: roughly 3–6 s a frame, so about 20–35 min a scene.
-- This box's 8-core CPU: about 60–80 s a frame, so 6–8 h a scene.
+Time estimates for 360 frames per scene (the SatDeploy scenes have 570, so scale by about 1.6):
+- RTX 5080: roughly 3–6 s a frame, so about 20–35 min a scene (SatDeploy: about 30–55 min a scene).
+- This box's 8-core CPU: about 60–80 s a frame, so 6–8 h a scene (SatDeploy: 10–13 h).
 
 ## Caveats
 
