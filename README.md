@@ -13,7 +13,9 @@ Output file: `/workspace/blender-files/starship-v4-cargo-doors.blend` (packed, c
 B=/home/box/apps/blender-4.2.3-linux-x64/blender
 F=/workspace/blender-files/starship-v4-cargo-doors.blend
 $B -b --factory-startup -P src/build_ssv4_doors.py -- /tmp/stage1.blend   # stage 1: ship, doors, two space scenes (~3 s)
-$B -b /tmp/stage1.blend -P src/add_hollow_sat.py -- $F                    # stage 2: hollow variant, Large_Satellite, SatDeploy scenes (~2 s)
+$B -b /tmp/stage1.blend -P src/add_hollow_sat.py -- /tmp/stage2.blend     # stage 2: hollow variant, Large_Satellite, SatDeploy scenes (~2 s)
+$B -b /tmp/stage2.blend -P src/add_starlab_variant.py -- $F /workspace/projects/starlab-asset/blend/starlab-asset.blend   # stage 3: Starlab carrier + deploy scenes (~2 s)
+$B -b $F -P src/check_starlab_clearance.py -- 3               # Starlab carrier door sweep, bay fit, whole deploy animation
 $B -b $F -P src/check_clearance.py -- 60 110                  # full-variant door sweep, 61 steps at 110 deg
 $B -b $F -P src/check_sat_clearance.py -- 3                   # hollow door sweep + satellite/doors/ship checks over the deploy animation
 $B -b $F -P src/preview_satdeploy.py -- previews 32 cpu       # 6 low-sample stills of the satellite scenes
@@ -34,6 +36,12 @@ $B -b $F -P src/debug_views.py -- debug 1 0,35 58 26          # Workbench close-
 | `src/add_hollow_sat.py` | Stage 2: hollow-bay variant, satellite, SatDeploy scenes, asset marks and thumbnails |
 | `src/check_sat_clearance.py` | Hollow door sweep plus satellite-vs-ship and satellite-vs-doors tests over every few frames |
 | `src/preview_satdeploy.py` | Low-sample stills for the SatDeploy scenes |
+| `src/ssv4_starlab_lib.py` | Stage 3 ship: stretched V4, cylindrical bay, full-length clamshell doors, rig, latches |
+| `src/sl_launch.py` | Appends the Starlab asset, makes the `Starlab_Launch` linked copy, launch configuration, `arm_deploy` |
+| `src/add_starlab_variant.py` | Stage 3: Starlab carrier, launch copy, StarlabDeploy scenes, markers, asset mark, thumbnail |
+| `src/check_starlab_clearance.py` | Door sweep, bay fit (>= 0.15 m) and the whole Starlab deploy animation |
+| `src/check_starlab_framing.py` | Screen-space framing of the ship and station at key frames (no rendering) |
+| `src/preview_starlab_deploy.py` | Low-sample stills for the StarlabDeploy scenes |
 
 ## Animating the doors
 
@@ -121,6 +129,119 @@ The satellite root sits at `(0, 0, 50.92)` (ship Z), not parented to the ship, s
 - Satellite vs ship (hull, flaps, liner, floor, ceiling, jambs, engines): **0 overlaps** on all sampled frames. Smallest gap **0.12 m** (frame 271, at the jamb).
 - Satellite vs doors: **0 overlaps**. Smallest gap **0.57 m** (frame 277).
 
+## Starship V4 Starlab carrier and the Starlab deploy scenes (stage 3)
+
+`src/add_starlab_variant.py` adds a Starship variant that Starlab really fits in, plus a launch-configured copy of the station
+and two deploy scenes. The doors ship, the hollow ship, `Large_Satellite` and the four older scenes stay as they were
+(`check_starlab_clearance.py` part 4 lists them).
+
+```bash
+B=/home/box/apps/blender-4.2.3-linux-x64/blender
+$B -b starship-v4-cargo-doors.blend -P src/add_starlab_variant.py -- starship-v4-cargo-doors.blend /path/to/starlab-asset.blend   # on a stage-2 file
+$B -b starship-v4-cargo-doors.blend -P src/check_starlab_clearance.py -- 3        # -> check_starlab_report.txt
+$B -b starship-v4-cargo-doors.blend -P src/check_starlab_framing.py               # camera framing, no rendering
+$B -b starship-v4-cargo-doors.blend -P src/preview_starlab_deploy.py -- previews 16 cpu
+```
+
+### Research: how does Starlab ride on Starship?
+
+| What | Status | Source |
+|---|---|---|
+| Starlab ~17 m tall, ~7.7 m wide, launched fully built on one Starship flight | Sourced | starlab-space.com space-station page and one-pager; Ars Technica, 1 Feb 2024 |
+| The cone is "tapered to fit the launch vehicle fairing"; launch planned for 2029 | Sourced | Airbus Starlab page |
+| Starship: 9 m outer diameter, 8 m payload dynamic envelope, extended payload volume up to 22 m tall; the clamshell door opens, the payload is released, the door closes; sidewall or nose trunnion supports possible | Sourced (2020 guide, not V4) | Starship Users Guide v1.0, March 2020 |
+| SpaceX is to fly a Starship variant with "kind of the alligator mouth situation ... we're still working out some of the details" | Sourced (spoken, informal) | Dylan Taylor (Voyager CEO), Starlab mock-up tour video |
+| Engineers are working with SpaceX on the fairing, the deploy and how Starlab is supported inside; "the biggest thing we've got to do now is deal with the fairing, which is in work" | Sourced | Marshall Smith (Starlab CEO), Valley of Depth podcast, June 2026 |
+| The cone holds the arrays, batteries, antennas and the robotic arm's launch/stowage location; the docking-port adapters are berthed by the arm after launch | Sourced | ICES-2026 Starlab ECLSS paper (doi 10.32865/2346/108852) |
+| Petal radiators on passive spring hinges, 6.5 m long | Sourced | ICES-2026 Starlab TCS paper (doi 10.32865/2346/108779) |
+| What the "alligator mouth" looks like, the bay length, door split, hinges, supports, release direction | **Not published** | No drawing or render found; forum threads are speculation |
+
+### Design chosen (our guess) and why
+
+- **A stretched V4 with a full-length clamshell over a cylindrical bay.** The stowed station is a full 7.7–7.9 m wide almost to its
+  top: the folded array stacks reach r 3.62 m at 16.64 m. So the existing ogive-nose bay can't hold it. The bay must stay full
+  diameter for about 17.6 m, which matches the guide's "extended payload volume". We stretched the barrel by 14.5 m (ship 84.5 m,
+  barrel top 66.0 m) and kept the same 18.5 m nose, forward flaps and engines.
+- **Two quarter-shell doors on straight hinges along the body.** They work like the Shuttle's payload-bay doors: an "alligator
+  mouth" that opens sideways along the whole bay. The hinge lines run 5.6° leeward of the ±X tile edges, 3 cm outside the skin.
+  Each door spans 84.4° of arc and folds back 165° against the hull sides, giving an 8.3 m wide, 17.5 m tall opening facing +Y.
+  We picked this over a jaw hinged across the body (a jaw near its hinge blocks a sideways exit) and over one half-shell door
+  (it would swing out 9 m). The leeward raceways and the two side chines now stop below the bay, because they would cross the doors.
+- **Bay:** floor at 47.0 m (just above the forward dome), ceiling at 64.55 m, liner r 4.15 m (35 cm inset), shallow liner frames.
+  There are four trunnion-style launch latches on the windward back wall, after the guide's sidewall trunnion note. Their pads
+  stop 2 cm short of the hull.
+- **Release:** the latches let go and Starlab lifts 6 cm, then is pushed out sideways along +Y through the open doors. This is
+  like the guide's "door opens, payload released, door closes".
+- **Launch configuration of the station** (`Starlab_Launch`, a linked copy with root `Starlab_Root_Launch`):
+  - Arrays and radiators are stowed.
+  - The robotic arm is folded down the cone (ICES: the cone is its stowage place). It has a new `arm_deploy` 0–1 property.
+  - The nadir docking-port adapter, the science airlock and both payload platforms are not on board. They would be berthed
+    later by the arm (the adapter is sourced; the airlock and platforms are our guess). Flush covers close their openings.
+  - The four hab grapple fixtures are left off the launch mesh. They stick out 0.53 m, past any 9 m ship (our guess: they
+    are flush or fitted later).
+  - The station sits rotated 180°, so its windows and nadir cover face the doors.
+
+### `Starship_V4_Starlab` (asset collection)
+
+Rig `SS_V4_Starlab_Rig`: `doors_open` 0–1 (smoothstep in the driver), `open_angle_deg` (default 165, checked to 172).
+Hierarchy: `SS_V4_Starlab_Rig` > `V4_Ship_starlab_Root` > `SSV4SL_Hinge_{L,R}_Mount` > `SSV4SL_Hinge_{L,R}` > `SSV4SL_CargoDoor_{L,R}`.
+Metres, base at Z = 0, tiles on -Y, doors on +Y. The `Starlab` asset collection is appended unchanged (fake user, in no scene),
+and `Starlab_Launch` shares its meshes.
+
+### Scenes `SSV4_StarlabDeploy_16x9` (1920x1080) and `SSV4_StarlabDeploy_9x16_Portrait` (1080x1920)
+
+Each scene is 30 fps, frames 1–900 (30 s). They use the same world, Sun, earthshine and Earth limb as the other scenes.
+Output is H.264 to `//renders/ssv4_starlab_deploy_*`, Cycles 160 spp adaptive with OIDN and AgX. Markers are on both timelines,
+and the shot list is in the text block `SSV4_StarlabDeploy_Shots`.
+
+| Frames | Time (s) | What happens |
+|---|---|---|
+| 1–45 | 0–1.5 | doors shut |
+| 45–195 | 1.5–6.5 | doors open to 165° |
+| 195–255 | 6.5–8.5 | hold, Starlab visible in the bay |
+| 255 | 8.5 | separation: latches release, 6 cm lift, eased push out along +Y |
+| 414 | 13.8 | whole station clear of the skin line |
+| 430–900 | 14.3–30 | gentle tumble (-10° pitch, 4° roll, 8° yaw by the end) |
+| 540–660 | 18–22 | petal radiators deploy |
+| 600–780 | 20–26 | solar arrays unfold; doors close 600–750 |
+| 780–870 | 26–29 | robotic arm unfolds from the cone |
+| 870–900 | 29–30 | hold, fully deployed, ~45 m from the ship |
+
+The drift speed (2.25 m/s after the eased start) is sped up for the video. A real release would be far slower.
+
+### Clearance results (`check_starlab_clearance.py`, frames every 3)
+
+- **Door sweep** at 165°, 170° and 172°, doors_open 0–1 in 61 steps: door vs door, doors vs the rest of the ship, and doors vs the
+  stowed station: **PASS** (no overlaps).
+- **Bay fit** (all station vertices against the ship surface, and the other way round):
+  - Stowed station r_max is 3.941 m (the thruster pods), z 47.25–64.25.
+  - Smallest gap to the ship and doors: **0.194 m** (required 0.15): **PASS**.
+  - Launch-latch pads sit 0.020 m off the hull. This is the designed contact, and they never overlap the station.
+  - Top gap to the ceiling: 0.30 m. Bottom gap to the floor: 0.25 m.
+- **Whole animation**, frames 1–900 every 3:
+  - Station vs ship, station vs doors, station vs latches, and arm vs the rest of the station: **no overlaps**.
+  - Smallest station-to-ship gap while it is in or at the bay: **0.194 m**. Just after it clears: 0.88 m (frame 418).
+  - Smallest station-to-doors gap: 0.37 m.
+  - Result: **PASS**.
+- The arm's staged unfold (`arm_deploy` 0–1, with the radiators and arrays already out) was also swept in 21 steps, with no
+  contact. It must unfold after the radiators, because the stowed petal at 157.5° is in its path.
+- The existing collections and scenes are identical to the stage-2 file (object names, mesh data, positions, cameras, outputs).
+
+Full text: `check_starlab_report.txt`.
+
+### Previews (low-sample Cycles stills only, never the animation)
+
+`previews/SSV4_StarlabDeploy_16x9_f030_doors_shut.png`, `..._f225_doors_open_starlab_inside.png`, `..._f380_mid_exit.png`,
+`..._f690_arrays_deploying.png`, `..._f900_final.png`, `previews/SSV4_StarlabDeploy_9x16_f900_final.png` (16 spp, 960x540 / 540x960),
+and `previews/asset_thumb_Starship_V4_Starlab.png`.
+
+Render the full scenes yourself:
+```bash
+$B -b starship-v4-cargo-doors.blend -S SSV4_StarlabDeploy_16x9 -a
+$B -b starship-v4-cargo-doors.blend -S SSV4_StarlabDeploy_9x16_Portrait -a
+```
+900 frames each. On an RTX 5080 that is roughly 1–1.5 h a scene, longer than the other scenes because the station adds geometry.
+
 ## Clearance
 
 The doors swing on **straight** hinge axes. The nose is curved, so each axis is set tangent to the hull profile at
@@ -157,6 +278,8 @@ $B -b starship-v4-cargo-doors.blend -S SSV4_Doors_Space_16x9 -a
 $B -b starship-v4-cargo-doors.blend -S SSV4_Doors_Space_9x16_Portrait -a
 $B -b starship-v4-cargo-doors.blend -S SSV4_SatDeploy_16x9 -a
 $B -b starship-v4-cargo-doors.blend -S SSV4_SatDeploy_9x16_Portrait -a
+$B -b starship-v4-cargo-doors.blend -S SSV4_StarlabDeploy_16x9 -a              # 900 frames
+$B -b starship-v4-cargo-doors.blend -S SSV4_StarlabDeploy_9x16_Portrait -a     # 900 frames
 ```
 
 Turn on OptiX first (Preferences > System > Cycles Render Devices), or Blender quietly falls back to the CPU.
