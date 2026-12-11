@@ -1,7 +1,7 @@
 """Clearance checks for the Starship V4 Starlab carrier and the Starlab deploy animation.
 
     blender -b <file>.blend -P src/check_starlab_clearance.py -- [frame_step]
-1. Door sweep (animation off): SS_V4_Starlab_Rig doors_open 0..1 (61 steps) at 165, 170, 172 deg: door vs door, doors vs the
+1. Door sweep (animation off): SS_V4_Starlab_Rig doors_open 0..1 (61 steps) at 105, 110, 115 deg (doors with their flaps): door vs door, doors vs the
    rest of the ship (BVH triangle overlap), and doors vs the stowed station in the bay.
 2. Bay fit at frame 1: smallest distance between the stowed station and the ship, both directions (station vertices -> ship
    surface and ship vertices -> station surface), launch latches reported separately (they are the designed contact).
@@ -22,8 +22,10 @@ rig = bpy.data.objects["SS_V4_Starlab_Rig"]
 carrier = bpy.data.objects["Starlab_Launch_Carrier"]
 SHIPC = bpy.data.collections["Starship_V4_Starlab"]
 doors = [bpy.data.objects["SSV4SL_CargoDoor_L"], bpy.data.objects["SSV4SL_CargoDoor_R"]]
+flaps = [bpy.data.objects["SSV4SL_Flap_Fwd_L"], bpy.data.objects["SSV4SL_Flap_Fwd_R"]]     # the forward flaps ride on the doors
+door_grp = [[doors[0], flaps[0]], [doors[1], flaps[1]]]
 latch = [bpy.data.objects["SSV4SL_Bay_LaunchLatches"]]
-ship = [o for o in SHIPC.all_objects if o.type == 'MESH' and o not in doors and o not in latch and not o.hide_render]
+ship = [o for o in SHIPC.all_objects if o.type == 'MESH' and o not in doors + flaps and o not in latch and not o.hide_render]
 SLC = bpy.data.collections["Starlab_Launch"]
 station = [o for o in SLC.all_objects if o.type == 'MESH' and "_Deck" not in o.name and "SL_Deck" not in o.name]
 arm = [o for o in station if o.name.startswith("SL_Arm_")]
@@ -56,28 +58,28 @@ sc.frame_set(1)
 dg = bpy.context.evaluated_depsgraph_get()
 t_station, p_station = geo(station, dg)
 bad = 0
-for ang in (165.0, 170.0, 172.0):
+for ang in (105.0, 110.0, 115.0):
     rig["open_angle_deg"] = ang
     for i in range(61):
         rig["doors_open"] = i / 60
         rig.update_tag(); bpy.context.view_layer.update()      # without this the driver is not re-evaluated and the doors stay shut
         sc.frame_set(1)
         dg = bpy.context.evaluated_depsgraph_get()
-        tl, _ = geo([doors[0]], dg); tr, _ = geo([doors[1]], dg); ts, _ = geo(ship + latch, dg)
+        tl, _ = geo(door_grp[0], dg); tr, _ = geo(door_grp[1], dg); ts, _ = geo(ship + latch, dg)
         hits = sum(1 for a, b in ((tl, tr), (tl, ts), (tr, ts), (tl, t_station), (tr, t_station)) if a.overlap(b))
         bad += hits
         if hits:
             out(f"DOOR HIT angle {ang} open {i / 60:.3f}")
-rig["open_angle_deg"] = 165.0; rig["doors_open"] = 0.0
+rig["open_angle_deg"] = 105.0; rig["doors_open"] = 0.0
 rig.update_tag(); bpy.context.view_layer.update()
 rig.animation_data.action = saved
-out("1. DOOR SWEEP 165/170/172 deg: " + ("PASS" if bad == 0 else f"FAIL ({bad})"))
+out("1. DOOR SWEEP 105/110/115 deg: " + ("PASS" if bad == 0 else f"FAIL ({bad})"))
 
 # ---- 2. bay fit at frame 1 (exact, all vertices, both directions)
 sc.frame_set(1)
 dg = bpy.context.evaluated_depsgraph_get()
 t_st, p_st = geo(station, dg)
-t_sh, p_sh = geo(ship + doors, dg)
+t_sh, p_sh = geo(ship + doors + flaps, dg)
 t_la, p_la = geo(latch, dg)
 d1, w1 = min_dist(p_st, t_sh); d2, w2 = min_dist(p_sh, t_st)
 fit = min(d1, d2); w = w1 if d1 <= d2 else w2
@@ -100,7 +102,7 @@ for f in frames:
     dg = bpy.context.evaluated_depsgraph_get()
     t_st, p_st = geo(station, dg)
     t_sh, p_sh = geo(ship, dg)
-    t_dr, p_dr = geo(doors, dg)
+    t_dr, p_dr = geo(doors + flaps, dg)
     t_la, _ = geo(latch, dg)
     if t_st.overlap(t_sh): hits_ship.append(f)
     if t_st.overlap(t_dr): hits_door.append(f)
@@ -133,20 +135,22 @@ for s in ("SSV4_StarlabDeploy_16x9", "SSV4_StarlabDeploy_9x16_Portrait"):
         f"{S.cycles.samples} spp {r.image_settings.file_format}/{r.ffmpeg.codec} -> {r.filepath}; markers "
         f"{sorted((m.frame, m.name) for m in S.timeline_markers)}")
 
-# ---- 5. geometry vs spec (bay position, V4 tank section, nose, Starlab size)
+# ---- 5. geometry vs spec and vs the SatDeploy template
 import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ssv4_starlab_lib as SL
-import starship_asset as sa
-V4 = sa.PRESETS["V4"]["ship"]
+V4 = SL.V4; DL = SL.DL
 hull = bpy.data.objects["SSV4SL_Hull"]; zs_h = [v.co.z for v in hull.data.vertices]
-dome_apex = V4["fwd_dome"] + (SL.R - 0.05) * 0.55
-out(f"5. SHIP: length {max(zs_h):.2f} m (V4 asset 70.00 + payload-section stretch {SL.STRETCH:.2f}); diameter {2 * SL.R:.1f} m; "
-    f"nose cone base Z {SL.ZB:.2f}, nose length {max(zs_h) - SL.ZB:.2f} m (V4 asset 18.50 m)")
-out(f"   TANK SECTION unchanged: domes aft/common/fwd {V4['aft_dome']}/{V4['common_dome']}/{V4['fwd_dome']} m, fwd dome apex {dome_apex:.2f} m (tank top)")
-out(f"   BAY: floor Z {SL.Z0:.2f} (template SatDeploy bay floor {SL.DL.Z0}, {SL.Z0 - dome_apex:.2f} m above tank top), ceiling Z {SL.Z1:.2f} "
-    f"(= nose cone base), length {SL.Z1 - SL.Z0:.2f} m; opening {2 * SL.R_LINER * math.sin(SL.HALF) :.2f} m clear chord (liner) x {SL.Z1 - SL.Z0 - 0.08:.2f} m; "
-    f"payload section (fwd dome seam {V4['fwd_dome']} -> nose base {SL.ZB:.2f}) = {SL.ZB - V4['fwd_dome']:.2f} m (V4: {V4['barrel_top'] - V4['fwd_dome']:.2f} m)")
+hL = bpy.data.objects["SSV4SL_Hinge_L"]
+out(f"5. SATDEPLOY TEMPLATE (Starship_V4_Doors / hollow): ship {V4['height']:.2f} m, nose base {V4['barrel_top']:.2f}, bay floor {DL.Z0:.2f}, "
+    f"doors {DL.Z0 + DL.G_Z0:.2f}..{DL.Z1 - DL.G_Z1:.2f} m ({DL.Z1 - DL.G_Z1 - V4['barrel_top']:.2f} m up into the 18.5 m ogive), "
+    f"door half-angle {math.degrees(DL.HALF):.2f} deg, open {DL.OPEN_DEG:.0f} deg, liner inset {DL.BAY_IN} m, straight hinges tangent to the ogive")
+out(f"   STARLAB CARRIER: ship {max(zs_h):.2f} m (V4 70.00 + payload-section stretch {SL.STRETCH:.2f}); diameter {2 * SL.R:.1f} m; "
+    f"nose cone base Z {SL.ZB:.2f}, nose length {max(zs_h) - SL.ZB:.2f} m (V4 18.50, same ogive)")
+out(f"   TANKS unchanged: domes {V4['aft_dome']}/{V4['common_dome']}/{V4['fwd_dome']} m, forward-dome cap top {SL.DOME_APEX:.2f} m")
+out(f"   BAY: floor Z {SL.Z0:.2f} ({SL.Z0 - SL.DOME_APEX:.2f} m above the dome cap), ceiling Z {SL.Z1:.2f}; doors {SL.Z0 + SL.NB.G_Z0:.2f}..{SL.Z1 - SL.NB.G_Z1:.2f} m "
+    f"({SL.Z1 - SL.NB.G_Z1 - SL.ZB:.2f} m up into the ogive); half-angle {math.degrees(SL.HALF):.2f} deg, open {SL.OPEN_DEG:.0f} deg; "
+    f"hinge: {hL.get('hinge_info', '')}")
 sc.frame_set(1); dg = bpy.context.evaluated_depsgraph_get()
 xs, ys, zz = [], [], []
 for o in station:
@@ -156,6 +160,6 @@ for o in station:
     e.to_mesh_clear()
 rl = bpy.data.objects["Starlab_Root_Launch"]
 out(f"   STARLAB (launch config, no scaling: root scale {tuple(round(c, 3) for c in rl.scale)}): {max(zz) - min(zz):.3f} m tall, "
-    f"{max(xs) - min(xs):.3f} x {max(ys) - min(ys):.3f} m wide (published: 17 m tall, 7.7 m wide, starlab-space.com one-pager)")
+    f"{max(xs) - min(xs):.3f} x {max(ys) - min(ys):.3f} m wide incl. fittings (published: 17 m tall, 7.7 m wide)")
 REPORT = "/tmp/check_starlab_report.txt"      # copy into the repo as check_starlab_report.txt
 open(REPORT, "w").write("\n".join(log) + "\n")

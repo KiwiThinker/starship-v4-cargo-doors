@@ -36,7 +36,7 @@ $B -b $F -P src/debug_views.py -- debug 1 0,35 58 26          # Workbench close-
 | `src/add_hollow_sat.py` | Stage 2: hollow-bay variant, satellite, SatDeploy scenes, asset marks and thumbnails |
 | `src/check_sat_clearance.py` | Hollow door sweep plus satellite-vs-ship and satellite-vs-doors tests over every few frames |
 | `src/preview_satdeploy.py` | Low-sample stills for the SatDeploy scenes |
-| `src/ssv4_starlab_lib.py` | Stage 3 ship: stretched V4, cylindrical bay, full-length clamshell doors, rig, latches |
+| `src/ssv4_starlab_lib.py` | Stage 3 ship: SatDeploy nose-bay copy (V4 + 7.2 m payload section), wide ogive doors, flaps on doors, latches |
 | `src/sl_launch.py` | Appends the Starlab asset, makes the `Starlab_Launch` linked copy, launch configuration, `arm_deploy` |
 | `src/add_starlab_variant.py` | Stage 3: Starlab carrier, launch copy, StarlabDeploy scenes, markers, asset mark, thumbnail |
 | `src/check_starlab_clearance.py` | Door sweep, bay fit (>= 0.15 m) and the whole Starlab deploy animation |
@@ -158,23 +158,30 @@ $B -b starship-v4-cargo-doors.blend -P src/preview_starlab_deploy.py -- previews
 
 ### Design chosen (our guess) and why
 
-- **A stretched V4 with a full-length clamshell over a cylindrical bay.** The stowed station is a full 7.7–7.9 m wide almost to its
-  top: the folded array stacks reach r 3.62 m at 16.64 m. So the existing ogive-nose bay can't hold it. The bay must stay full
-  diameter for about 17.6 m, which matches the guide's "extended payload volume". The bay floor stays where the SatDeploy template has
-  it (50.8 m, 1.95 m above the unchanged V4 tank top: forward dome apex 48.85 m) and the only change to the V4 ship is a longer payload
-  section between the tank top and the nose cone: +16.85 m (payload section 5.1 m -> 21.95 m; ship 70.0 -> 86.85 m, barrel top 68.35 m).
-  The tank section (domes 4.5 / 27.2 / 46.4 m, skin, tiles, seams), the 9 m diameter, the 18.5 m nose cone and the engines are the V4
-  asset's. The forward flaps keep their size but their root is lifted 1.4 m (to 0.4 m above the nose base) so the doors can swing open under them.
-  (2026-12-11 bay fix: the first version put the floor at 47.0 m, inside the tank-dome region, and the bay centre at the middle of the ship's
-  tank area; it now sits directly under the nose cone.)
-- **Two quarter-shell doors on straight hinges along the body.** They work like the Shuttle's payload-bay doors: an "alligator
-  mouth" that opens sideways along the whole bay. The hinge lines run 5.6° leeward of the ±X tile edges, 3 cm outside the skin.
-  Each door spans 84.4° of arc and folds back 165° against the hull sides, giving an 8.3 m wide, 17.5 m tall opening facing +Y.
-  We picked this over a jaw hinged across the body (a jaw near its hinge blocks a sideways exit) and over one half-shell door
-  (it would swing out 9 m). The leeward raceways and the two side chines now stop below the bay, because they would cross the doors.
-- **Bay:** floor at 50.8 m (template), ceiling at 68.35 m (= nose-cone base), liner r 4.15 m (35 cm inset), shallow liner frames.
-  There are four trunnion-style launch latches on the windward back wall, after the guide's sidewall trunnion note. Their pads
-  stop 2 cm short of the hull.
+- **A copy of the SatDeploy nose bay** (2026-12-11, third version, as KiwiThinker asked: "look at the model you made of the
+  deployment of the satellite through the doors on the nose cone payload bay. That is what this should be"). Same V4 ship as
+  `Starship_V4_Doors_Hollow`: same tanks, forward dome, 18.5 m ogive nose, forward and aft flaps, engines. The bay is in the
+  same place, the nose-cone payload region above the forward dome. Its two clamshell doors cut into the ogive, hinged on
+  straight lines tangent to the ogive like the template's. The same `doors_open` / `open_angle_deg` rig, opening to 105°.
+- **SatDeploy template, as measured:** floor 50.80 m, nose base 51.50 m, doors 50.83–67.35 m (15.85 m up into the ogive),
+  half-angle 56.25° (112.5° door arc), hinges tangent at z 59.27 m, opening 105°, liner inset 0.45 m. Ship 70.0 m.
+- **What had to change for Starlab** (17.0 m tall, 7.756 x 7.762 m stowed incl. fittings, at scale 1). Each change is the smallest one we found:
+  - **Payload section +7.2 m** between the tank top and the nose base. The ogive shape is unchanged; it starts at 58.70 m
+    instead of 51.50 m, so the ship is 77.2 m instead of 70.0 m. The tanks are untouched. Why: the stowed array stacks are r 3.62 m
+    at 14.65–16.64 m and the petal radiators r 3.70 m up to 14.55 m above the station base. So Starlab is full-width almost to its
+    top, and its "tapered" cone carries the folded hardware. The plain V4 ogive is already down to r 3.2 m 11 m above its base.
+    A numerical search with >= 0.15 m clearance gave these results:
+    - plain V4 ogive: 7.2 m stretch (77.2 m ship)
+    - a fuller or longer ogive: 13.7–18.2 m
+    - re-stowing the arrays (roll 90°): 6.4 m, but that changes the published stowage, so it was not used
+  - **Bay floor 49.00 m** (template 50.80), 0.15 m above the forward-dome cap at 48.85 m. This is the lowest floor that stays
+    out of the tanks, and it saves 1.8 m of stretch. The ceiling is at 66.75 m. The doors run 49.03–66.70 m, 8.0 m up into the
+    ogive; the station's top is 66.25 m.
+  - **Doors 84.4° half-angle** (template 56.25°). Starlab leaves sideways along +Y like the satellite, so the opening must pass
+    the whole 7.7 m hull. Liner inset 0.12 m and door ribs 0.06 m deep (template 0.45 / 0.15) keep the 7.7 m hull >= 0.15 m from everything.
+  - **Forward flaps ride on the doors.** Their ±110° position is now inside the door arc (95.6–264.4°), so each flap is
+    parented to its door hinge and swings open with it.
+  - The leeward raceways stop 0.6 m below the bay floor. There are no crew windows (cargo variant).
 - **Release:** the latches let go and Starlab lifts 6 cm, then is pushed out sideways along +Y through the open doors. This is
   like the guide's "door opens, payload released, door closes".
 - **Launch configuration of the station** (`Starlab_Launch`, a linked copy with root `Starlab_Root_Launch`):
@@ -188,8 +195,8 @@ $B -b starship-v4-cargo-doors.blend -P src/preview_starlab_deploy.py -- previews
 
 ### `Starship_V4_Starlab` (asset collection)
 
-Rig `SS_V4_Starlab_Rig`: `doors_open` 0–1 (smoothstep in the driver), `open_angle_deg` (default 165, checked to 172).
-Hierarchy: `SS_V4_Starlab_Rig` > `V4_Ship_starlab_Root` > `SSV4SL_Hinge_{L,R}_Mount` > `SSV4SL_Hinge_{L,R}` > `SSV4SL_CargoDoor_{L,R}`.
+Rig `SS_V4_Starlab_Rig`: `doors_open` 0–1 (smoothstep in the driver), `open_angle_deg` (default 105, checked to 115).
+Hierarchy: `SS_V4_Starlab_Rig` > `SSV4SL_Root` > `SSV4SL_Hinge_{L,R}_Mount` > `SSV4SL_Hinge_{L,R}` > `SSV4SL_CargoDoor_{L,R}` and `SSV4SL_Flap_Fwd_{L,R}`.
 Metres, base at Z = 0, tiles on -Y, doors on +Y. The `Starlab` asset collection is appended unchanged (fake user, in no scene),
 and `Starlab_Launch` shares its meshes.
 
@@ -202,7 +209,7 @@ and the shot list is in the text block `SSV4_StarlabDeploy_Shots`.
 | Frames | Time (s) | What happens |
 |---|---|---|
 | 1–45 | 0–1.5 | doors shut |
-| 45–195 | 1.5–6.5 | doors open to 165° |
+| 45–195 | 1.5–6.5 | doors open to 105° |
 | 195–255 | 6.5–8.5 | hold, Starlab visible in the bay |
 | 255 | 8.5 | separation: latches release, 6 cm lift, eased push out along +Y |
 | 414 | 13.8 | whole station clear of the skin line |
@@ -216,17 +223,17 @@ The drift speed (2.25 m/s after the eased start) is sped up for the video. A rea
 
 ### Clearance results (`check_starlab_clearance.py`, frames every 3)
 
-- **Door sweep** at 165°, 170° and 172°, doors_open 0–1 in 61 steps: door vs door, doors vs the rest of the ship, and doors vs the
+- **Door sweep** at 105°, 110° and 115° (doors with their flaps), doors_open 0–1 in 61 steps: door vs door, doors vs the rest of the ship, and doors vs the
   stowed station: **PASS** (no overlaps).
 - **Bay fit** (all station vertices against the ship surface, and the other way round):
-  - Stowed station r_max is 3.941 m (the thruster pods), z 51.05–68.05.
-  - Smallest gap to the ship and doors: **0.194 m** (required 0.15): **PASS**.
+  - Stowed station r_max is 3.941 m (the thruster pods), z 49.25–66.25.
+  - Smallest gap to the ship and doors: **0.171 m** (required 0.15), at the top of the stowed arrays under the ogive (z 65.9): **PASS**.
   - Launch-latch pads sit 0.020 m off the hull. This is the designed contact, and they never overlap the station.
-  - Top gap to the ceiling: 0.30 m. Bottom gap to the floor: 0.25 m.
+  - Top gap to the ceiling: 0.50 m. Bottom gap to the floor: 0.25 m.
 - **Whole animation**, frames 1–900 every 3:
   - Station vs ship, station vs doors, station vs latches, and arm vs the rest of the station: **no overlaps**.
-  - Smallest station-to-ship gap while it is in or at the bay: **0.194 m**. Just after it clears: 0.88 m (frame 418).
-  - Smallest station-to-doors gap: 0.37 m.
+  - Smallest station-to-ship gap while it is in or at the bay: **0.171 m**. Just after it clears: 0.88 m (frame 418).
+  - Smallest station-to-doors gap: 0.21 m.
   - Result: **PASS**.
 - The arm's staged unfold (`arm_deploy` 0–1, with the radiators and arrays already out) was also swept in 21 steps, with no
   contact. It must unfold after the radiators, because the stowed petal at 157.5° is in its path.

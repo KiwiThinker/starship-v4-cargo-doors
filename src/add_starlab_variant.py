@@ -123,8 +123,8 @@ S6 = bpy.data.scenes.new("SSV4_StarlabDeploy_9x16_Portrait")
 for sc in (S5, S6):
     for c in (SHIP, LAUNCH, LIGHTS):
         sc.collection.children.link(c)
-CAM16 = dict(lens=30.0, tgt_z=66.0, dist=(54.0, 120.0), az=(32.0, 52.0), el=(10.0, 24.0), roll=(-6.0, -3.0), tgt=((0.0, 3.0), (0.0, 24.0)))
-CAM9 = dict(lens=24.0, tgt_z=61.5, dist=(62.0, 150.0), az=(32.0, 18.0), el=(26.0, 50.0), roll=(0.0, 0.0), tgt=((0.0, 4.0), (0.0, 22.0)))
+CAM16 = dict(lens=30.0, tgt_z=59.0, dist=(54.0, 120.0), az=(32.0, 52.0), el=(10.0, 24.0), roll=(-6.0, -3.0), tgt=((0.0, 3.0), (0.0, 24.0)))
+CAM9 = dict(lens=24.0, tgt_z=58.0, dist=(62.0, 150.0), az=(32.0, 18.0), el=(26.0, 50.0), roll=(0.0, 0.0), tgt=((0.0, 4.0), (0.0, 22.0)))
 cams = []
 for sc, tag, c in ((S5, "StarlabDeploy_16x9", CAM16), (S6, "StarlabDeploy_9x16", CAM9)):
     cams.append(build_camera(sc, tag, c["lens"], c["tgt_z"], c["dist"], c["az"][0], c["az"][1], c["el"][0], c["el"][1],
@@ -147,9 +147,11 @@ txt.write("Rig: SS_V4_Starlab_Rig['doors_open'] 0-1 (open_angle_deg 165). Statio
 
 # ====================================================================== 6. asset metadata, thumbnail, save
 SHIP.asset_mark()
-SHIP.asset_data.description = ("Starship V4 'Starlab carrier' (our design guess, 86.85 m): V4 with a 16.85 m longer payload section, 17.55 m long cylindrical "
-                               "payload bay (liner r 4.15) closed by two full-length clamshell doors on straight hinges beside the tile edges. "
-                               "Animate SS_V4_Starlab_Rig['doors_open'] 0-1. Bay floor Z 50.8 (same as the SatDeploy template), ceiling Z 68.35 = base of the nose cone, V4 tanks below. Starlab rides with its aft face at Z 51.05 and slides out along +Y.")
+SHIP.asset_data.description = (f"Starship V4 'Starlab carrier' (our design guess, {SL.H:.2f} m): copy of the SatDeploy nose-bay design "
+                               f"(V4 tanks, 18.5 m ogive nose) with a {SL.STRETCH:.1f} m longer payload section, a bay from Z {SL.Z0:.2f} "
+                               f"(0.15 m above the forward dome) into the nose cone, and two wide clamshell doors cut into the nose on straight "
+                               f"hinges tangent to the ogive. Animate SS_V4_Starlab_Rig['doors_open'] 0-1. Starlab rides with its aft face at "
+                               f"Z {SL.SL_Z0:.2f} and slides out along +Y.")
 for t in ("Starship", "SpaceX", "V4", "Ship", "Cargo doors", "Rig", "Starlab", "Space station"):
     SHIP.asset_data.tags.new(t)
 
@@ -179,7 +181,7 @@ def thumb(coll, path, ortho, zc, frame=None, az=24):
 os.makedirs(PREV, exist_ok=True)
 rig["doors_open"] = 1.0
 rig_action = rig.animation_data.action; rig.animation_data.action = None
-thumb(SHIP, os.path.join(PREV, "asset_thumb_Starship_V4_Starlab.png"), 96, 43.4, None, 30)
+thumb(SHIP, os.path.join(PREV, "asset_thumb_Starship_V4_Starlab.png"), SL.H * 1.08, SL.H / 2, None, 30)
 rig.animation_data.action = rig_action; rig["doors_open"] = 0.0
 for sc in (S5, S6):
     bpy.context.window.scene = sc; sc.frame_set(1)
