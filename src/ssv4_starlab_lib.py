@@ -25,17 +25,29 @@ import ssv4_doors_lib as DL
 TAU = sa.TAU
 SHIP = dict(sa.PRESETS["V4"]["ship"])
 R = SHIP["radius"]                     # 4.5 m (9 m diameter)
-STRETCH = 14.5                         # payload section stretch over the 70 m V4 (our guess)
-ZB = SHIP["barrel_top"] + STRETCH      # 66.0: barrel top (nose ogive starts here, same 18.5 m ogive as V4)
-H = SHIP["height"] + STRETCH           # 84.5 m ship
-SHIP.update(barrel_top=ZB, height=H)
+# Bay placement follows the existing SatDeploy template (Starship_V4_Doors / hollow bay, ssv4_doors_lib): the bay floor sits
+# DL.Z0 = 50.8 m, i.e. 2.0 m above the apex of the (hidden) forward tank dome (46.4 + 2.45 = 48.85) and the tank section below
+# it is the unchanged V4 tank section (domes at 4.5 / 27.2 / 46.4, same skin, tiles, seams, raceways and chines).
+# Starlab is stowed 17.0 m tall and 7.2-7.9 m wide over its whole height (petal radiators and fittings reach r 3.6 even at the
+# top), so it cannot sit in the tapering nose: the whole 17.55 m bay must be cylinder. The ONLY change to the V4 ship is
+# therefore a longer payload section between the tank top and the nose-cone base: the nose cone (18.5 m ogive, same shape)
+# slides up to the bay ceiling.
+BAY_LEN = 17.55                        # floor 0.25 m below Starlab's aft face + 17.0 m station + 0.30 m to the ceiling
+Z0_BAY = DL.Z0                         # 50.8, template bay floor (tank top unchanged)
+Z1_BAY = Z0_BAY + BAY_LEN              # 68.35 = bay ceiling = base of the nose cone
+STRETCH = Z1_BAY - SHIP["barrel_top"]  # 16.85 m of extra payload section over the 70 m V4 (V4 payload section: 46.4 -> 51.5)
+ZB = SHIP["barrel_top"] + STRETCH      # 68.35: barrel top (nose ogive starts here, same 18.5 m ogive as V4)
+H = SHIP["height"] + STRETCH           # 86.85 m ship
+# the forward flaps sit on the nose base; lift them 1.4 m so the doors (which now reach the nose base) can swing open under them
+FWD_FLAP = dict(SHIP["fwd_flap"]); FWD_FLAP.update(dz0=0.4, dz1=9.0)     # same 8.6 m flap, root 0.4 m above the nose base
+SHIP.update(barrel_top=ZB, height=H, fwd_flap=FWD_FLAP)
 NOSE_PTS, NOSE_R = sa.ogive(R, ZB, H)
 
 def r_of(z):
     return R if z <= ZB else NOSE_R(z)
 
 # ------------------------------------------------------------------ bay + doors (all on the cylinder)
-Z0, Z1 = 47.0, 64.55                   # bay floor (just above the forward dome, 46.4) -> bay ceiling
+Z0, Z1 = Z0_BAY, Z1_BAY               # bay floor 50.8 (template) -> bay ceiling 68.35 = nose-cone base (was 47.0 / 64.55: floor inside the tank dome)
 STEP = TAU / sa.N_SEG
 HALF = 30 * STEP                       # each door spans 84.375 deg; hinge lines 5.6 deg leeward of the +-X tile edge
 PHI_C = math.pi
@@ -45,7 +57,7 @@ BAY_IN = 0.35                          # liner inset: liner radius 4.15 m (insid
 R_LINER = R - BAY_IN
 HINGE_CLEAR = 0.03
 OPEN_DEG = 165.0                       # doors fold right back along the hull sides
-SL_Z0 = 47.25                          # Starlab aft face (ship Z); 0.25 m above the floor
+SL_Z0 = Z0 + 0.25                      # Starlab aft face (ship Z); 0.25 m above the floor (48.70)
 GAP_MIN = 0.15
 Z_FULL = H - 2.2
 
@@ -228,6 +240,8 @@ def build_starlab_carrier(coll, prefix="SSV4SL", rig_name="SS_V4_Starlab_Rig"):
         if ob.name.startswith(pre_old):
             ob.name = ob.name.replace(pre_old, prefix)
     build_hull(prefix, coll, root, m)
+    # visible weld/joint ring at the base of the nose cone, just above the door tops
+    sa.seam_band(f"{prefix}_NoseJoint_Band", Z1, R, coll, root)
     build_bay(prefix, coll, root, m)
     rig, doors, hinges = build_rig_and_doors(prefix, coll, root, m, rig_name)
     return rig, root, doors, hinges, m

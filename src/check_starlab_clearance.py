@@ -60,6 +60,7 @@ for ang in (165.0, 170.0, 172.0):
     rig["open_angle_deg"] = ang
     for i in range(61):
         rig["doors_open"] = i / 60
+        rig.update_tag(); bpy.context.view_layer.update()      # without this the driver is not re-evaluated and the doors stay shut
         sc.frame_set(1)
         dg = bpy.context.evaluated_depsgraph_get()
         tl, _ = geo([doors[0]], dg); tr, _ = geo([doors[1]], dg); ts, _ = geo(ship + latch, dg)
@@ -68,6 +69,7 @@ for ang in (165.0, 170.0, 172.0):
         if hits:
             out(f"DOOR HIT angle {ang} open {i / 60:.3f}")
 rig["open_angle_deg"] = 165.0; rig["doors_open"] = 0.0
+rig.update_tag(); bpy.context.view_layer.update()
 rig.animation_data.action = saved
 out("1. DOOR SWEEP 165/170/172 deg: " + ("PASS" if bad == 0 else f"FAIL ({bad})"))
 
@@ -130,5 +132,30 @@ for s in ("SSV4_StarlabDeploy_16x9", "SSV4_StarlabDeploy_9x16_Portrait"):
     out(f"   scene {s}: {r.resolution_x}x{r.resolution_y} {r.fps} fps frames {S.frame_start}-{S.frame_end} "
         f"{S.cycles.samples} spp {r.image_settings.file_format}/{r.ffmpeg.codec} -> {r.filepath}; markers "
         f"{sorted((m.frame, m.name) for m in S.timeline_markers)}")
+
+# ---- 5. geometry vs spec (bay position, V4 tank section, nose, Starlab size)
+import os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ssv4_starlab_lib as SL
+import starship_asset as sa
+V4 = sa.PRESETS["V4"]["ship"]
+hull = bpy.data.objects["SSV4SL_Hull"]; zs_h = [v.co.z for v in hull.data.vertices]
+dome_apex = V4["fwd_dome"] + (SL.R - 0.05) * 0.55
+out(f"5. SHIP: length {max(zs_h):.2f} m (V4 asset 70.00 + payload-section stretch {SL.STRETCH:.2f}); diameter {2 * SL.R:.1f} m; "
+    f"nose cone base Z {SL.ZB:.2f}, nose length {max(zs_h) - SL.ZB:.2f} m (V4 asset 18.50 m)")
+out(f"   TANK SECTION unchanged: domes aft/common/fwd {V4['aft_dome']}/{V4['common_dome']}/{V4['fwd_dome']} m, fwd dome apex {dome_apex:.2f} m (tank top)")
+out(f"   BAY: floor Z {SL.Z0:.2f} (template SatDeploy bay floor {SL.DL.Z0}, {SL.Z0 - dome_apex:.2f} m above tank top), ceiling Z {SL.Z1:.2f} "
+    f"(= nose cone base), length {SL.Z1 - SL.Z0:.2f} m; opening {2 * SL.R_LINER * math.sin(SL.HALF) :.2f} m clear chord (liner) x {SL.Z1 - SL.Z0 - 0.08:.2f} m; "
+    f"payload section (fwd dome seam {V4['fwd_dome']} -> nose base {SL.ZB:.2f}) = {SL.ZB - V4['fwd_dome']:.2f} m (V4: {V4['barrel_top'] - V4['fwd_dome']:.2f} m)")
+sc.frame_set(1); dg = bpy.context.evaluated_depsgraph_get()
+xs, ys, zz = [], [], []
+for o in station:
+    e = o.evaluated_get(dg); me = e.to_mesh()
+    for v in me.vertices:
+        w = e.matrix_world @ v.co; xs.append(w.x); ys.append(w.y); zz.append(w.z)
+    e.to_mesh_clear()
+rl = bpy.data.objects["Starlab_Root_Launch"]
+out(f"   STARLAB (launch config, no scaling: root scale {tuple(round(c, 3) for c in rl.scale)}): {max(zz) - min(zz):.3f} m tall, "
+    f"{max(xs) - min(xs):.3f} x {max(ys) - min(ys):.3f} m wide (published: 17 m tall, 7.7 m wide, starlab-space.com one-pager)")
 REPORT = "/tmp/check_starlab_report.txt"      # copy into the repo as check_starlab_report.txt
 open(REPORT, "w").write("\n".join(log) + "\n")

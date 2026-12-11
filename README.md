@@ -160,14 +160,19 @@ $B -b starship-v4-cargo-doors.blend -P src/preview_starlab_deploy.py -- previews
 
 - **A stretched V4 with a full-length clamshell over a cylindrical bay.** The stowed station is a full 7.7–7.9 m wide almost to its
   top: the folded array stacks reach r 3.62 m at 16.64 m. So the existing ogive-nose bay can't hold it. The bay must stay full
-  diameter for about 17.6 m, which matches the guide's "extended payload volume". We stretched the barrel by 14.5 m (ship 84.5 m,
-  barrel top 66.0 m) and kept the same 18.5 m nose, forward flaps and engines.
+  diameter for about 17.6 m, which matches the guide's "extended payload volume". The bay floor stays where the SatDeploy template has
+  it (50.8 m, 1.95 m above the unchanged V4 tank top: forward dome apex 48.85 m) and the only change to the V4 ship is a longer payload
+  section between the tank top and the nose cone: +16.85 m (payload section 5.1 m -> 21.95 m; ship 70.0 -> 86.85 m, barrel top 68.35 m).
+  The tank section (domes 4.5 / 27.2 / 46.4 m, skin, tiles, seams), the 9 m diameter, the 18.5 m nose cone and the engines are the V4
+  asset's. The forward flaps keep their size but their root is lifted 1.4 m (to 0.4 m above the nose base) so the doors can swing open under them.
+  (2026-12-11 bay fix: the first version put the floor at 47.0 m, inside the tank-dome region, and the bay centre at the middle of the ship's
+  tank area; it now sits directly under the nose cone.)
 - **Two quarter-shell doors on straight hinges along the body.** They work like the Shuttle's payload-bay doors: an "alligator
   mouth" that opens sideways along the whole bay. The hinge lines run 5.6° leeward of the ±X tile edges, 3 cm outside the skin.
   Each door spans 84.4° of arc and folds back 165° against the hull sides, giving an 8.3 m wide, 17.5 m tall opening facing +Y.
   We picked this over a jaw hinged across the body (a jaw near its hinge blocks a sideways exit) and over one half-shell door
   (it would swing out 9 m). The leeward raceways and the two side chines now stop below the bay, because they would cross the doors.
-- **Bay:** floor at 47.0 m (just above the forward dome), ceiling at 64.55 m, liner r 4.15 m (35 cm inset), shallow liner frames.
+- **Bay:** floor at 50.8 m (template), ceiling at 68.35 m (= nose-cone base), liner r 4.15 m (35 cm inset), shallow liner frames.
   There are four trunnion-style launch latches on the windward back wall, after the guide's sidewall trunnion note. Their pads
   stop 2 cm short of the hull.
 - **Release:** the latches let go and Starlab lifts 6 cm, then is pushed out sideways along +Y through the open doors. This is
@@ -214,7 +219,7 @@ The drift speed (2.25 m/s after the eased start) is sped up for the video. A rea
 - **Door sweep** at 165°, 170° and 172°, doors_open 0–1 in 61 steps: door vs door, doors vs the rest of the ship, and doors vs the
   stowed station: **PASS** (no overlaps).
 - **Bay fit** (all station vertices against the ship surface, and the other way round):
-  - Stowed station r_max is 3.941 m (the thruster pods), z 47.25–64.25.
+  - Stowed station r_max is 3.941 m (the thruster pods), z 51.05–68.05.
   - Smallest gap to the ship and doors: **0.194 m** (required 0.15): **PASS**.
   - Launch-latch pads sit 0.020 m off the hull. This is the designed contact, and they never overlap the station.
   - Top gap to the ceiling: 0.30 m. Bottom gap to the floor: 0.25 m.
@@ -291,3 +296,14 @@ Time estimates for 360 frames per scene (the SatDeploy scenes have 570, so scale
 
 - This is a storytelling model, not engineering CAD. Real clamshell doors on a curved nose would need gooseneck or multi-point hinges. Here they are rigid shells on one straight axis each.
 - The tiles are a shader, and the hull is stainless with procedural streaks and ring seams.
+
+## Spec check for the Starlab carrier (2026-12-11 bay fix)
+
+| Item | Our model | Published | Source |
+|---|---|---|---|
+| Starlab height / width | 17.000 m tall, hull 7.7 m (stowed envelope 7.76 m with fittings), scale 1.0 | 17 m tall, 7.7 m wide, ~400 m3 pressurised | starlab-space.com/space-station and the Starlab one-pager PDF; Teague (nearly 8 m x 17 m); Airbus Starlab page (~8 m) |
+| Ship diameter | 9.0 m | 9 m | SpaceX Starship Users Guide (2020): 9 m outer fairing diameter, 8 m payload envelope |
+| V4 ship length | 70.0 m before the payload-section stretch | ~70 m | Musk post 15-16 Nov 2026 (space.com, 16 Nov 2026); V3 ship is 52.1 m |
+| Nose cone, tank section | 18.5 m ogive; tank domes 4.5 / 27.2 / 46.4 m | not published for V4 | existing V4 asset (`starship_asset.py`), unchanged |
+| Payload volume | up to ~22 m tall extended volume | "extended payload volume ... up to 22 m of height" | Starship Users Guide |
+| Payload section | 21.95 m between the forward dome seam and the nose base (V4 asset: 5.1 m) | not published | our design guess, needed because the stowed Starlab stays r 3.6-3.94 m over its whole 17 m |
