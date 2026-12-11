@@ -1,7 +1,7 @@
 1. DOOR SWEEP 165/170/172 deg: PASS
-2. BAY FIT: station r_max 3.941 m, z 47.250..64.250; smallest gap station<->ship+doors 0.194 m at (-3.85, -0.69, 51.49); overlap False; latch faces 0.020 m (designed contact) -> PASS
+2. BAY FIT: station r_max 3.941 m, z 51.050..68.050; smallest gap station<->ship+doors 0.194 m at (-3.85, -0.69, 55.29); overlap False; latch faces 0.020 m (designed contact) -> PASS
 3. ANIMATION frames 1-900 step 3: station vs ship overlaps []; vs doors []; vs latches []; arm vs station []
-   smallest station<->ship gap while in/at the bay 0.194 m (frame 4); after it is clear 0.88 m (frame 418); station<->doors 0.37 m (frame 1)
+   smallest station<->ship gap while in/at the bay 0.194 m (frame 4); after it is clear 0.86 m (frame 418); station<->doors 0.37 m (frame 1)
    DEPLOY CLEARANCE PASS
 4. Starship_V4_Doors: 87 objects
 4. Starship_V4_Doors_Hollow: 55 objects
@@ -12,3 +12,7 @@
    scene SSV4_SatDeploy_9x16_Portrait: frames 1-570, collections ['Starship_V4_Doors_Hollow', 'Large_Satellite', 'SSV4_Space_Lights', 'SSV4_Test_SatDeploy_9x16']
    scene SSV4_StarlabDeploy_16x9: 1920x1080 30 fps frames 1-900 160 spp FFMPEG/H264 -> //renders/ssv4_starlab_deploy_16x9_; markers [(1, 'doors_shut'), (45, 'doors_opening'), (195, 'doors_open'), (255, 'separation'), (414, 'clear_of_bay'), (430, 'gentle_rotation'), (540, 'radiators_deploy'), (600, 'arrays_deploy+doors_closing'), (750, 'doors_shut_again'), (780, 'arm_deploy'), (870, 'fully_deployed'), (900, 'end')]
    scene SSV4_StarlabDeploy_9x16_Portrait: 1080x1920 30 fps frames 1-900 160 spp FFMPEG/H264 -> //renders/ssv4_starlab_deploy_9x16_; markers [(1, 'doors_shut'), (45, 'doors_opening'), (195, 'doors_open'), (255, 'separation'), (414, 'clear_of_bay'), (430, 'gentle_rotation'), (540, 'radiators_deploy'), (600, 'arrays_deploy+doors_closing'), (750, 'doors_shut_again'), (780, 'arm_deploy'), (870, 'fully_deployed'), (900, 'end')]
+5. SHIP: length 86.85 m (V4 asset 70.00 + payload-section stretch 16.85); diameter 9.0 m; nose cone base Z 68.35, nose length 18.50 m (V4 asset 18.50 m)
+   TANK SECTION unchanged: domes aft/common/fwd 4.5/27.2/46.4 m, fwd dome apex 48.85 m (tank top)
+   BAY: floor Z 50.80 (template SatDeploy bay floor 50.8, 1.95 m above tank top), ceiling Z 68.35 (= nose cone base), length 17.55 m; opening 8.26 m clear chord (liner) x 17.47 m; payload section (fwd dome seam 46.4 -> nose base 68.35) = 21.95 m (V4: 5.10 m)
+   STARLAB (launch config, no scaling: root scale (1.0, 1.0, 1.0)): 17.000 m tall, 7.756 x 7.762 m wide (published: 17 m tall, 7.7 m wide, starlab-space.com one-pager)
